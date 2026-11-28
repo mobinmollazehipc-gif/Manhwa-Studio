@@ -24,6 +24,13 @@
     const want = target === 'android' ? /^MobinStudio-.*\.apk$/i : /^MobinStudio-Setup-.*\.exe$/i;
     return assets.find(a => a && typeof a.name === 'string' && want.test(a.name) && typeof a.browser_download_url === 'string') || null;
   }
+  /* the release publishes "<same>.apk.sha256" next to the APK */
+  function apkShaFor(release, apk) {
+    if (!apk || typeof apk.name !== 'string') return null;
+    const assets = release && Array.isArray(release.assets) ? release.assets : [];
+    const want = apk.name + '.sha256';
+    return assets.find(a => a && a.name === want && typeof a.browser_download_url === 'string') || null;
+  }
   function findAsset(release, re) {
     const assets = release && Array.isArray(release.assets) ? release.assets : [];
     return assets.find(a => a && typeof a.name === 'string' && re.test(a.name) && typeof a.browser_download_url === 'string') || null;
@@ -61,11 +68,14 @@
       const fastener = fastOk() ? findAsset(release, ASAR) : null;
       const manifest = fastener ? findAsset(release, MANIFEST) : null;
       const fast = !!(fastener && manifest);
-      latest = { version: v, asset: assetFor(release, platform()), asar: fast ? fastener : null, manifest: fast ? manifest : null };
+      const apk = assetFor(release, platform());
+      latest = { version: v, asset: apk, sha: apkShaFor(release, apk), asar: fast ? fastener : null, manifest: fast ? manifest : null };
       say('نسخهٔ ' + v + ' آماده است.' + (fast
         ? ' به‌روزرسانی سریع: فقط بخش برنامه (حدود ۲ مگابایت) دانلود و جایگزین می‌شود و برنامه خودش دوباره باز می‌شود.'
         : latest.asset
-          ? ' با زدن «دانلود و نصب» فایل روی همین دستگاه دریافت می‌شود؛ خودِ سیستم‌عامل هم تأیید نصب را می‌پرسد.'
+          ? (window.MOBIN_ANDROID
+            ? ' با زدن «دانلود و نصب» فایل روی همین دستگاه دریافت می‌شود، هش آن با فایل apk.sha256 انتشار بررسی می‌شود و بعد خودِ سیستم‌عامل تأیید نصب را می‌پرسد.'
+            : ' با زدن «دانلود و نصب» فایل روی همین دستگاه دریافت می‌شود؛ خودِ سیستم‌عامل هم تأیید نصب را می‌پرسد.')
           : ' فایل نصب این دستگاه در انتشار عمومی نیست.'), !!(latest.asset || fast));
     } catch (e) {
       if (manual) alert('بررسی به‌روزرسانی انجام نشد؛ اتصال اینترنت و انتشار عمومی را بررسی کنید.');
@@ -81,14 +91,21 @@
     const asarUrl = latest.asar && OK_URL.test(latest.asar.browser_download_url) ? latest.asar.browser_download_url : '';
     const manUrl = latest.manifest && OK_URL.test(latest.manifest.browser_download_url) ? latest.manifest.browser_download_url : '';
     const fast = !!(asarUrl && manUrl && window.msDesktop);
+    const shaUrl = latest.sha && OK_URL.test(latest.sha.browser_download_url) ? latest.sha.browser_download_url : '';
     if (!fast && !setupUrl) return;
+    /* Android installs only what matches the published hash */
+    if (window.MOBIN_ANDROID && !shaUrl) {
+      say('فایل هش به‌روزرسانی (apk.sha256) در این انتشار نیست؛ نصب انجام نشد.', false);
+      return;
+    }
     const go = byId('bInstallUpdate');
     if (go) { go.disabled = true; go.textContent = fast ? 'در حال دانلود (۲ مگابایت)…' : 'در حال دانلود…'; }
     try {
       if (window.msDesktop) {
-        const res = await window.msDesktop.cmd('installUpdate', fast
-          ? { asar: asarUrl, manifest: manUrl, setup: setupUrl || null }
-          : setupUrl);
+        const res = await window.msDesktop.cmd('installUpdate',
+          window.MOBIN_ANDROID ? { apk: setupUrl, sha: shaUrl }
+            : fast ? { asar: asarUrl, manifest: manUrl, setup: setupUrl || null }
+              : setupUrl);
         if (!res || !res.ok) {
           const why = (res && res.error) || 'خطای نامشخص';
           say('دانلود یا اجرای نصب انجام نشد: ' + why, true);

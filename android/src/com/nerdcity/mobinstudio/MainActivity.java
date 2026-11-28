@@ -495,6 +495,10 @@ public class MainActivity extends Activity {
       "^https://github\\.com/hidooch980/mobin-studio/releases/download/[A-Za-z0-9._%/-]+$");
   static final java.util.regex.Pattern APK_NAME = java.util.regex.Pattern.compile(
       "^MobinStudio-[0-9]+(\\.[0-9]+)*\\.apk$");
+  static final java.util.regex.Pattern APK_SHA = java.util.regex.Pattern.compile(
+      "^MobinStudio-[0-9]+(\\.[0-9]+)*\\.apk\\.sha256$");
+  static final java.util.regex.Pattern SHA_HEX = java.util.regex.Pattern.compile(
+      "\\b([0-9a-fA-F]{64})\\b");
   static final long APK_MAX = 420L * 1024 * 1024;
 
   File updateDir() {
@@ -504,13 +508,31 @@ public class MainActivity extends Activity {
   }
 
   /* runs on the ui thread; answers the page later through done() */
-  void startUpdate(final int id, final String url) {
-    if (url == null || url.length() > 500 || !APK_URL.matcher(url).matches()) {
+  void startUpdate(final int id, final String arg) {
+    String url = arg == null ? "" : arg;
+    String shaUrl = "";
+    /* the page sends {apk, sha}; a bare address still works for older pages */
+    if (url.startsWith("{")) {
+      try {
+        JSONObject o = new JSONObject(url);
+        url = o.optString("apk", "");
+        shaUrl = o.optString("sha", "");
+      } catch (Throwable e) { done(id, err("درخواست به‌روزرسانی معتبر نیست")); return; }
+    }
+    if (url.length() > 500 || !APK_URL.matcher(url).matches()) {
       done(id, err("لینک به‌روزرسانی معتبر نیست"));
       return;
     }
     final String name = Uri.decode(url.substring(url.lastIndexOf('/') + 1));
     if (!APK_NAME.matcher(name).matches()) { done(id, err("نام فایل به‌روزرسانی معتبر نیست")); return; }
+    /* the release publishes "<same>.apk.sha256"; nothing is installed without it */
+    final String shaName = shaUrl.length() > 500 ? ""
+        : Uri.decode(shaUrl.substring(shaUrl.lastIndexOf('/') + 1));
+    if (shaUrl.isEmpty() || !APK_URL.matcher(shaUrl).matches()
+        || !APK_SHA.matcher(shaName).matches() || !(name + ".sha256").equals(shaName)) {
+      done(id, err("فایل هش به‌روزرسانی (apk.sha256) در این انتشار نیست؛ نصب انجام نشد"));
+      return;
+    }
     if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
       /* the system must allow this app to hand over an APK; ask once, then let
          the user tap "دانلود و نصب" again */
@@ -525,9 +547,11 @@ public class MainActivity extends Activity {
       done(id, err("اجازهٔ نصب بسته است؛ آن را در تنظیمات روشن کنید و دوباره بزنید"));
       return;
     }
+    final String apkUrl = url;
+    final String shaAddress = shaUrl;
     io.execute(new Runnable() { public void run() {
       String r;
-      try { r = fetchApk(id, url, name); }
+      try { r = fetchApk(id, apkUrl, name, shaAddress); }
       catch (Throwable e) { r = err(updateMsg(e)); }
       if ("{\"ok\":true}".equals(r)) {
         final File apk = new File(updateDir(), name);
@@ -539,7 +563,7 @@ public class MainActivity extends Activity {
   }
 
   /* background thread: download into cache/update, then ask the system to install */
-  String fetchApk(int id, String url, String name) {
+  String fetchApk(int id, String url, String name, String shaUrl) {
     File dir = updateDir();
     File[] old = dir.listFiles();
     if (old != null) for (File f : old) if (f.getName().endsWith(".apk")) f.delete();
@@ -593,6 +617,11 @@ public class MainActivity extends Activity {
       int gotSig = h.read(sig);
       h.close();
       if (gotSig != 2 || sig[0] != 'P' || sig[1] != 'K') { out.delete(); return err("فایل دریافتی یک بستهٔ اندروید نیست"); }
+      /* hash published with the release: the installer only sees the same bytes */
+      String want = fetchSha(shaUrl);
+      if (want == null) { out.delete(); return err("فایل هش (apk.sha256) خوانده نشد؛ نصب انجام نشد"); }
+      String gotHash = digestOf(out);
+      if (!want.equals(gotHash)) { out.delete(); return err("هش فایل دانلودشده با apk.sha256 نمی‌خواند؛ نصب انجام نشد"); }
     } catch (Throwable e) {
       try { out.delete(); } catch (Throwable ignored) { }
       return err(updateMsg(e));
@@ -608,6 +637,69 @@ public class MainActivity extends Activity {
     String x = h == null ? "" : h.toLowerCase(Locale.US);
     return "github.com".equals(x) || "githubusercontent.com".equals(x)
         || x.endsWith(".githubusercontent.com");
+  }
+
+  /* background thread: the small text file next to the APK, holding its sha256 */
+  String fetchSha(String url) {
+    HttpURLConnection c = null;
+    InputStream in = null;
+    try {
+      URL next = new URL(url);
+      int redirects = 0;
+      while (true) {
+        if (!"https".equalsIgnoreCase(next.getProtocol()) || !allowedUpdateHost(next.getHost())) return null;
+        c = (HttpURLConnection) next.openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("User-Agent", "MobinStudio/" + versionName());
+        int code = c.getResponseCode();
+        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+          String location = c.getHeaderField("Location");
+          c.disconnect(); c = null;
+          if (location == null || ++redirects > 5) return null;
+          next = new URL(next, location);
+          continue;
+        }
+        if (code != 200) return null;
+        break;
+      }
+      in = c.getInputStream();
+      java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+      byte[] b = new byte[4096];
+      int n;
+      while ((n = in.read(b)) != -1) {
+        if (buf.size() + n > 4096) return null;
+        buf.write(b, 0, n);
+      }
+      java.util.regex.Matcher m = SHA_HEX.matcher(new String(buf.toByteArray(), "UTF-8"));
+      return m.find() ? m.group(1).toLowerCase(Locale.US) : null;
+    } catch (Throwable e) {
+      return null;
+    } finally {
+      if (in != null) try { in.close(); } catch (IOException ignored) { }
+      if (c != null) c.disconnect();
+    }
+  }
+
+  static String digestOf(File f) {
+    FileInputStream h = null;
+    try {
+      java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+      h = new FileInputStream(f);
+      byte[] b = new byte[64 * 1024];
+      int n;
+      while ((n = h.read(b)) != -1) md.update(b, 0, n);
+      StringBuilder s = new StringBuilder(64);
+      for (byte x : md.digest()) {
+        s.append(Character.forDigit((x >> 4) & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
+      }
+      return s.toString();
+    } catch (Throwable e) {
+      return null;
+    } finally {
+      if (h != null) try { h.close(); } catch (IOException ignored) { }
+    }
   }
 
   /* ui thread: open the system installer for the downloaded file */

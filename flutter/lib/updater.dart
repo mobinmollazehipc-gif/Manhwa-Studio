@@ -4,9 +4,10 @@
 //   flutter build apk --release --dart-define=MOBIN_REPO=owner/name
 // Pass --dart-define=MOBIN_REPO= (empty) to disable the updater.
 //
-// Release layout expected: tag "vX.Y.Z" (or "X.Y.Z"), one *.apk asset and,
-// optionally, "<same>.apk.sha256" holding the hex digest. The APK must be
-// signed with the same local key (android/signing/), or Android refuses it.
+// Release layout expected: tag "vX.Y.Z" (or "X.Y.Z"), one *.apk asset and
+// "<same>.apk.sha256" holding the hex digest. Without that hash file nothing
+// is installed. The APK must be signed with the same local key
+// (android/signing/), or Android refuses it.
 //
 // Native side (MainActivity, channel "mobin/app"):
 //   version()            -> String versionName
@@ -58,33 +59,39 @@ class Updater {
     if (_cmp(tag, await currentVersion()) <= 0) return null;
 
     Map<String, dynamic>? apk;
-    Uri? sha;
+    // keyed by the APK name the hash belongs to ("X.apk" -> "X.apk.sha256")
+    final sums = <String, Uri>{};
     for (final a in (j['assets'] as List? ?? []).cast<Map<String, dynamic>>()) {
       final name = a['name'] as String? ?? '';
       final url = Uri.tryParse(a['browser_download_url'] as String? ?? '');
       if (url == null || !_trusted(url)) continue;
-      if (name.endsWith('.apk')) apk ??= a;
-      if (name.endsWith('.apk.sha256')) sha = url;
+      if (name.endsWith('.apk.sha256')) {
+        sums[name.substring(0, name.length - '.sha256'.length)] = url;
+      } else if (name.endsWith('.apk')) {
+        apk ??= a;
+      }
     }
     if (apk == null) return null;
+    final apkName = apk['name'] as String? ?? '';
     return Release(tag, j['body'] as String? ?? '',
         Uri.parse(apk['browser_download_url'] as String),
-        apk['size'] as int? ?? 0, sha);
+        apk['size'] as int? ?? 0, sums[apkName]);
   }
 
-  /// Downloads, verifies size and sha256 (when published), then installs.
+  /// Downloads, verifies size and sha256, then installs. No hash file, no install.
   static Future<void> install(Release r, void Function(double) onProgress) async {
     final client = http.Client();
     try {
-      String? want;
-      if (r.shaUrl != null) {
-        final s = await client.get(r.shaUrl!, headers: _headers);
-        if (s.statusCode == 200) {
-          want = s.body.trim().split(RegExp(r'\s+')).first.toLowerCase();
-        }
-        if (want == null || !RegExp(r'^[0-9a-f]{64}$').hasMatch(want)) {
-          throw 'فایل sha256 نامعتبر است';
-        }
+      if (r.shaUrl == null) {
+        throw 'فایل هش به‌روزرسانی (apk.sha256) در این انتشار نیست؛ نصب انجام نشد';
+      }
+      final s = await client.get(r.shaUrl!, headers: _headers);
+      if (s.statusCode != 200) {
+        throw 'فایل هش (apk.sha256) دریافت نشد (HTTP ${s.statusCode})';
+      }
+      final want = s.body.trim().split(RegExp(r'\s+')).first.toLowerCase();
+      if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(want)) {
+        throw 'فایل sha256 نامعتبر است';
       }
       final res = await client.send(http.Request('GET', r.apkUrl)..headers.addAll(_headers));
       if (res.statusCode != 200) throw 'دانلود ناموفق (HTTP ${res.statusCode})';
@@ -94,22 +101,22 @@ class Updater {
       final sink = out.openWrite();
       // Hash while streaming; never hold the whole APK in memory.
       final digest = _DigestSink();
-      final hasher = want != null ? sha256.startChunkedConversion(digest) : null;
+      final hasher = sha256.startChunkedConversion(digest);
       var got = 0;
       final total = res.contentLength ?? r.size;
       await for (final chunk in res.stream) {
         sink.add(chunk);
-        hasher?.add(chunk);
+        hasher.add(chunk);
         got += chunk.length;
         if (total > 0) onProgress(got / total);
       }
       await sink.close();
-      hasher?.close();
+      hasher.close();
       if (r.size > 0 && got != r.size) {
         out.deleteSync();
         throw 'حجم فایل دانلودشده درست نیست';
       }
-      if (want != null && digest.value.toString() != want) {
+      if (digest.value.toString() != want) {
         out.deleteSync();
         throw 'امضای فایل (sha256) مطابقت ندارد';
       }
