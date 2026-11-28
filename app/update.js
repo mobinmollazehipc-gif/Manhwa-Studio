@@ -70,6 +70,13 @@
       const fast = !!(fastener && manifest);
       const apk = assetFor(release, platform());
       latest = { version: v, asset: apk, sha: apkShaFor(release, apk), asar: fast ? fastener : null, manifest: fast ? manifest : null };
+      /* Android installs only an APK matching the published hash: without a
+         usable apk.sha256 the button stays disabled instead of failing after
+         the click (and after the download). */
+      if (window.MOBIN_ANDROID && apk && !(latest.sha && OK_URL.test(latest.sha.browser_download_url))) {
+        say('فایل هش به‌روزرسانی (apk.sha256) در این انتشار نیست؛ تا وقتی انتشار آن را نداشته باشد «دانلود و نصب» غیرفعال است.', false);
+        return;
+      }
       say('نسخهٔ ' + v + ' آماده است.' + (fast
         ? ' به‌روزرسانی سریع: فقط بخش برنامه (حدود ۲ مگابایت) دانلود و جایگزین می‌شود و برنامه خودش دوباره باز می‌شود.'
         : latest.asset

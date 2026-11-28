@@ -36,12 +36,15 @@ else
 fi
 cat "$SUM"
 
-command -v gh >/dev/null 2>&1 || {
-  echo "GitHub CLI (gh) not found: install it or upload $APK and $SUM by hand" >&2
+# gh may live outside PATH (e.g. a user-local install in ~/bin)
+GH="$(command -v gh 2>/dev/null || true)"
+if [ -z "$GH" ] && [ -x "$HOME/bin/gh" ]; then GH="$HOME/bin/gh"; fi
+[ -n "$GH" ] || {
+  echo "GitHub CLI (gh) not found in PATH or \$HOME/bin: install it or upload $APK and $SUM by hand" >&2
   exit 1
 }
 
-if ! gh release view "$TAG" >/dev/null 2>&1; then
+if ! "$GH" release view "$TAG" >/dev/null 2>&1; then
   NOTES="$(mktemp)"
   trap 'rm -f "$NOTES"' EXIT
   # the release notes are the section of CHANGELOG.md for this version
@@ -52,9 +55,9 @@ if ! gh release view "$TAG" >/dev/null 2>&1; then
   ' "$ROOT/CHANGELOG.md" > "$NOTES"
   [ -s "$NOTES" ] || echo "Mobin Studio $VER" > "$NOTES"
   echo "creating release $TAG"
-  gh release create "$TAG" --title "Mobin Studio $VER" --notes-file "$NOTES"
+  "$GH" release create "$TAG" --title "Mobin Studio $VER" --notes-file "$NOTES"
 fi
 
 echo "uploading to $TAG"
-gh release upload "$TAG" "$APK" "$SUM" --clobber
-gh release view "$TAG" --json assets --jq '.assets[].name'
+"$GH" release upload "$TAG" "$APK" "$SUM" --clobber
+"$GH" release view "$TAG" --json assets --jq '.assets[].name'
