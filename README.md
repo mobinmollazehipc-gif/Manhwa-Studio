@@ -95,10 +95,11 @@ bash tools/restore-binaries.sh --encode   # updates the matching *.b64
 
 1. `"version"` را در `app/package.json` بالا ببرید و یک سطر در `CHANGELOG.md` اضافه کنید.
 2. `APPVER` و `VIProductVersion` در `windows/nsis/setup.nsi` را با همان شماره هم‌تراز کنید (اسکریپت build هم بازنویسی‌شان می‌کند، ولی مخزن باید خودش درست باشد).
-3. بیلدها: `bash app/build.sh` → `bash android/build.sh` → `bash windows/mkwin.sh` (`dist/`).
+3. بیلدها: `bash app/build.sh` → `bash android/build.sh` → `bash windows/mkwin.sh` (`dist/`). `bash android/build.sh` کنار APK فایل `MobinStudio-<version>.apk.sha256` را هم می‌سازد، و `bash android/release.sh` همان بیلد و ساخت هش و آپلود هر دو به ریلیز را یک‌جا انجام می‌دهد (به `gh auth login` یا `GH_TOKEN` نیاز دارد).
 4. `git commit` و `git push`.
-5. ریلیز GitHub با تگ `v<version>` و چهار فایل با **دقیقاً** این نام‌ها (آپدیتر درون‌برنامه‌ای روی همین الگوها تکیه دارد):
+5. ریلیز GitHub با تگ `v<version>` و پنج فایل با **دقیقاً** این نام‌ها (آپدیتر درون‌برنامه‌ای روی همین الگوها تکیه دارد):
    - `MobinStudio-<version>.apk` — اندروید، با کلید `android/signing/` امضا شده
+   - `MobinStudio-<version>.apk.sha256` — هش SHA-256 همان APK؛ برنامه پیش از نصب آن را بررسی می‌کند و اگر نباشد یا نخواند، نصب انجام نمی‌شود
    - `MobinStudio-Setup-<version>.exe` — ویندوز (نصب‌کننده، fallback)
    - `MobinStudio-<version>-app.asar` و `MobinStudio-<version>-update.json` — برای به‌روزرسانی ۲ مگابایتی؛ اگر نباشند، برنامه خودکار سراغ نصب‌کنندهٔ کامل می‌رود
 6. بدون `<version>` درست، یا با نام دیگر، «دانلود و نصب» درون برنامه کار نمی‌کند.

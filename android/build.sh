@@ -150,4 +150,14 @@ NAME="MobinStudio-$VER.apk"
 "$APKSIGNER" verify "$NAME"
 mkdir -p "$ROOT/dist"
 cp -f "$NAME" "$ROOT/dist/$NAME"
-ls -la "$ROOT/dist/$NAME"
+
+# The app only hands an APK to the installer when its hash matches the
+# published "<apk>.sha256", so every build writes that file next to the APK.
+# Standard format, same as `sha256sum file` (works on macOS too).
+if command -v sha256sum >/dev/null 2>&1; then
+  ( cd "$ROOT/dist" && sha256sum "$NAME" > "$NAME.sha256" )
+else
+  ( cd "$ROOT/dist" && shasum -a 256 "$NAME" > "$NAME.sha256" )
+fi
+ls -la "$ROOT/dist/$NAME" "$ROOT/dist/$NAME.sha256"
+cat "$ROOT/dist/$NAME.sha256"
