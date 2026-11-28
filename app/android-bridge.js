@@ -75,6 +75,10 @@
       catch (e) { return fail(e); }
     },
     pathOf: () => '',
-    cmd: (n, a) => call(id => A.cmd(id, String(n), a === undefined || a === null ? '' : JSON.stringify(a)))
+    /* strings go over as-is (same as the desktop ipc bridge); only objects are
+       JSON-encoded. Java reads a bare string, e.g. the update APK address, and
+       rejects anything it did not expect. */
+    cmd: (n, a) => call(id => A.cmd(id, String(n), a === undefined || a === null ? '' :
+      (typeof a === 'string' ? a : JSON.stringify(a))))
   };
 })();

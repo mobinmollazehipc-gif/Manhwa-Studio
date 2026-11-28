@@ -6,6 +6,8 @@
    (app.js این کلاس‌ها را می‌گذارد — syncMob)
    ============================================================ */
 body:not(.mob) .mOnly,body:not(.android) .aOnly{display:none!important}
+/* controls that only make sense on a desktop (a save folder/drive path) */
+body.android .wOnly{display:none!important}
 .mbl{display:none}
 body.mob .dsk,body.mob .hideMob{display:none!important}
 body.mob .mbl{display:inline}

@@ -87,7 +87,7 @@
       </div></div>
       <div class="hint" id="scaleHint" style="padding:0 10px 8px;white-space:pre-line">اندازهٔ خود عکس</div>
       <hr>
-      <button class="mi" id="bExpDirQuick" type="button"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.8l1.8 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5v-9Z"/></svg><span>مسیر و درایو ذخیره…<small id="expDirSub" class="ltr">پیش‌فرض سیستم</small></span></button>
+      <button class="mi wOnly" id="bExpDirQuick" type="button"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.8l1.8 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5v-9Z"/></svg><span>مسیر و درایو ذخیره…<small id="expDirSub" class="ltr">پیش‌فرض سیستم</small></span></button>
       <hr>
       <button class="mi" id="bExpOne"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2.2"/><circle cx="7" cy="8" r="1.4"/><path d="m3 13.5 4-3.6 4 3.3 3-2.4 3 2.7"/></svg><span>همین صفحه</span></button>
       <button class="mi" id="bExpAll"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.6 10 3l7 3.6v6.8L10 17l-7-3.6V6.6Z"/><path d="M3 6.6 10 10.2l7-3.6M10 10.2V17"/></svg><span>همهٔ صفحات<small>ZIP</small></span></button>
@@ -472,6 +472,7 @@
         <label class="chk"><input type="checkbox" id="optOpenSpace" checked> تشخیص خودکار فضاهای خالی و نوارهای نریشنِ بدون بالن</label><br>
         <label class="chk"><input type="checkbox" id="optSinglePageMob" checked> حالت فوق‌سبک موبایل (نمایش تک‌صفحه‌ای برای جلوگیری از هنگ و داغ شدن گوشی)</label>
 
+        <div class="wOnly">
         <hr class="sep2">
         <span class="lbl">مسیر و درایو ذخیرهٔ خروجی (ویندوز / سیستم)</span>
         <div class="fcard" style="margin-bottom:12px">
@@ -485,6 +486,7 @@
             <label class="chk"><input type="checkbox" id="optDirectSave"> ذخیرهٔ مستقیم و فوری در همین درایو/پوشه (بدون باز شدن پنجرهٔ Save As در هر بار خروجی)</label>
             <button class="lnk" type="button" id="bResetSaveDir" style="font-size:11px">برگشت به پوشهٔ پیش‌فرض</button>
           </div>
+        </div>
         </div>
 
         <hr class="sep2">

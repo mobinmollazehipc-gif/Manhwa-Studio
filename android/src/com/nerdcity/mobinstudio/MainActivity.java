@@ -1102,14 +1102,15 @@ public class MainActivity extends Activity {
       .show();
   }
 
-  /* the page needs a fairly new WebView (Chrome 100+); say so once if it is older */
+  /* The page's CSS uses :has(), @container and color-mix(), so it needs a WebView
+     with Chrome 111 or newer; say so once on an older one. */
   void checkWebView() {
     if (Build.VERSION.SDK_INT < 26) return;
     try {
       PackageInfo p = WebView.getCurrentWebViewPackage();
       if (p == null || p.versionName == null) return;
       int major = Integer.parseInt(p.versionName.split("\\.")[0]);
-      if (major >= 100 || prefs.getInt("oldWebView", 0) == major) return;
+      if (major >= 111 || prefs.getInt("oldWebView", 0) == major) return;
       prefs.edit().putInt("oldWebView", major).apply();
       new AlertDialog.Builder(this, dialogTheme())
         .setTitle("WebView گوشی قدیمی است")
