@@ -54,8 +54,11 @@ if ! "$GH" release view "$TAG" >/dev/null 2>&1; then
     on { print }
   ' "$ROOT/CHANGELOG.md" > "$NOTES"
   [ -s "$NOTES" ] || echo "Mobin Studio $VER" > "$NOTES"
+  # in CI the tag must point at the commit that was just built
+  TARGET=""
+  [ -n "${GITHUB_SHA:-}" ] && TARGET="--target $GITHUB_SHA"
   echo "creating release $TAG"
-  "$GH" release create "$TAG" --title "Mobin Studio $VER" --notes-file "$NOTES"
+  "$GH" release create "$TAG" --title "Mobin Studio $VER" --notes-file "$NOTES" $TARGET
 fi
 
 echo "uploading to $TAG"

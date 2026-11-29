@@ -105,3 +105,13 @@ bash tools/restore-binaries.sh --encode   # updates the matching *.b64
 6. بدون `<version>` درست، یا با نام دیگر، «دانلود و نصب» درون برنامه کار نمی‌کند.
 
 متن ریلیز را می‌توانید مستقیم از `CHANGELOG.md` بردارید.
+
+### انتشار خودکار اندروید (GitHub Actions)
+
+`.github/workflows/android.yml` همان کار را روی GitHub انجام می‌دهد: از تب Actions دستی اجرا کنید یا تگ `v<version>` را پوش کنید (اگر تگ با `app/package.json` نخواند، متوقف می‌شود). فقط سه Secret لازم است (Settings → Secrets and variables → Actions):
+
+| Secret | مقدار |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | خروجی `base64 -w0 android/signing/mobin.keystore` |
+| `MOBIN_KS_PASS` | گذرواژهٔ همان keystore (نام کلید باید `mobin` باشد) |
+| `GITHUB_TOKEN` | لازم نیست؛ خود Actions می‌دهد و ورکفلو با `contents: write` تنظیم شده |

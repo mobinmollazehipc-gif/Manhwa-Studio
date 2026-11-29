@@ -1,0 +1,86 @@
+name: Android build & release
+
+# Builds the signed APK for the version in app/package.json, writes the
+# matching MobinStudio-<version>.apk.sha256 next to it (android/build.sh) and
+# publishes both to the GitHub release tagged v<version> (android/release.sh).
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64  base64 of the original android/signing/mobin.keystore
+#   MOBIN_KS_PASS            that keystore's password (key alias must be "mobin")
+# GITHUB_TOKEN is provided by Actions; the job only needs contents: write.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.MOBIN_KS_PASS }}
+        run: |
+          set -euo pipefail
+          [ -n "$KS_B64" ] || { echo "::error::secret ANDROID_KEYSTORE_BASE64 is empty"; exit 1; }
+          [ -n "$KS_PASS" ] || { echo "::error::secret MOBIN_KS_PASS is empty"; exit 1; }
+          mkdir -p android/signing
+          printf '%s' "$KS_B64" | base64 -d > android/signing/mobin.keystore
+          chmod 600 android/signing/mobin.keystore
+          ls -l android/signing/mobin.keystore
+
+      - name: Read version and check the tag
+        id: ver
+        run: |
+          set -euo pipefail
+          V="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p' app/package.json | head -1)"
+          [ -n "$V" ] || { echo "::error::no version in app/package.json"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match v$V from app/package.json"
+            exit 1
+          fi
+          echo "building Mobin Studio $V"
+
+      - name: Build APK and its sha256 file
+        env:
+          MOBIN_KS_PASS: ${{ secrets.MOBIN_KS_PASS }}
+        run: |
+          set -euo pipefail
+          bash android/build.sh
+          ( cd dist && sha256sum -c ./*.apk.sha256 )
+          ls -l dist
+
+      - name: Publish to release v${{ steps.ver.outputs.version }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash android/release.sh --no-build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MobinStudio-${{ steps.ver.outputs.version }}-apk
+          path: |
+            dist/*.apk
+            dist/*.apk.sha256
+          if-no-files-found: error
