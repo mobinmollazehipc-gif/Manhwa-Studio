@@ -64,6 +64,14 @@ footer .sv.idle{color:var(--tx3)}
   align-items:center;justify-content:center;padding:24px}
 .ov.on{display:flex;animation:fade .16s ease;-webkit-app-region:no-drag;app-region:no-drag}
 #ovAsk{z-index:88}
+/* «تازه‌ها» — changelog of the running version */
+#ovNew .mb{padding-top:2px}
+#ovNew .wnh{margin:16px 0 6px;font:700 12.5px/1.5 var(--ui);color:var(--tx2)}
+#ovNew .wnh:first-child{margin-top:2px}
+#ovNew .wnl{margin:0;padding-inline-start:18px;color:var(--tx2);font-size:12.5px;line-height:1.95}
+#ovNew .wnl li{margin-bottom:6px}
+#ovNew .wnl li b{color:var(--tx)}
+#ovNew .wnl li code{font-size:11.5px;padding:1px 4px;border-radius:5px;background:var(--surface2);color:var(--tx2)}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .mw{background:var(--surface);border:1px solid var(--bd2);border-radius:var(--r3);width:min(700px,100%);
   max-height:min(88vh,880px);display:flex;flex-direction:column;box-shadow:var(--sh2);overflow:hidden;animation:rise .2s cubic-bezier(.2,.8,.2,1)}

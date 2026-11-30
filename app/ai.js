@@ -267,6 +267,12 @@ function aiLanHost(u) {
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
   return /^[a-z0-9][a-z0-9_-]*$/.test(host);   // a bare machine name, e.g. nas:11434
 }
+/* loopback means "this device": on a phone there is no server behind it */
+function aiLoopback(u) {
+  const h = String(u || '').replace(/^https?:\/\//i, '').split('/')[0]
+    .replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+}
 function aiEndpoint(url) {
   let u = String(url || '').trim().replace(/\/+$/, '');
   if (!u) return '';
@@ -279,6 +285,8 @@ async function aiRequest(messages) {
   const cfg = aiCfg();
   const url = aiEndpoint(cfg.url);
   if (!url) throw new Error('address');
+  /* a phone cannot run the local model server itself: localhost is the phone */
+  if (window.MOBIN_ANDROID && aiLoopback(cfg.url)) throw new Error('phoneloop');
   const body = { model: cfg.model, messages, temperature: cfg.temp, stream: false, max_tokens: 1800 };
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 120000);
@@ -293,6 +301,7 @@ async function aiRequest(messages) {
   } catch (e) {
     clearTimeout(timer);
     if (e && e.name === 'AbortError') throw new Error('timeout');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline');
     throw new Error('network');
   }
   clearTimeout(timer);
@@ -314,6 +323,8 @@ function aiErr(fa) {
   const m = {
     address: 'آدرس API تنظیم نشده — از تنظیمات ← دستیار وارد کن',
     network: 'اتصال برقرار نشد. اینترنت و آدرس API را بررسی کن',
+    offline: 'اینترنت این دستگاه قطع است — اتصال را وصل کن و دوباره بزن',
+    phoneloop: 'آدرس localhost روی گوشی به خودِ گوشی اشاره می‌کند و سروری آنجا نیست. آدرس سرور کامپیوترت را با IP شبکه بده (مثل 192.168.1.20:11434) یا یک سرویس ابری انتخاب کن',
     timeout: 'پاسخ دیر شد (۲ دقیقه). دوباره بزن یا مدل سریع‌تری بردار',
     empty: 'مدل جواب خالی داد',
     badresponse: 'پاسخ مدل قابل خواندن نبود',

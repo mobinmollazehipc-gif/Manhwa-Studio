@@ -1,7 +1,7 @@
 {
   "name": "mobin-studio",
   "productName": "Mobin Studio",
-  "version": "8.9.6",
+  "version": "8.9.7",
   "main": "main.js",
   "author": "Mobin Studio",
   "description": "Persian manhwa & webtoon typesetting studio"
